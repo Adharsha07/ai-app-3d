@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as Drag } from 'react';
-import { EXAMPLES } from './help';
+import { EXAMPLES, URGENT_REPLY } from './help';
 import { STEPS } from './steps';
 import type { Trace } from './trace';
 import type { World } from './world';
 
 const HOSPITAL = 'https://adharsha07.github.io/ai-hospital-3d/';
-const LAST = STEPS.length - 1;
+const END = STEPS.length - 1;
+/** An emergency ends at the checks. */
+const lastOf = (t: Trace | null) => (t?.urgent ? STEPS.findIndex((s) => s.id === 'gateway') : END);
 /** Time to read the plain words, after a look at the picture. */
 const stayMs = (text: string) => Math.max(8000, 3500 + (text.split(/\s+/).length / 200) * 60_000);
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,6 +22,7 @@ export default function App() {
   const [t, setT] = useState<Trace | null>(null);
   /** -1 is the page where you choose a question. */
   const [to, setTo] = useState(-1);
+  const LAST = lastOf(t);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [state, setState] = useState<'loading' | 'on' | 'flat' | 'failed'>('loading');
@@ -80,7 +83,7 @@ export default function App() {
     // the eighth picture has the most to show
     const wait = window.setTimeout(() => go(at + 1), Math.max(stayMs(words), step.id === 'word' && t ? 6500 + t.turns.length * 280 : 0));
     return () => window.clearTimeout(wait);
-  }, [playing, there, at, words, step, t, go]);
+  }, [playing, there, at, words, step, t, go, LAST]);
 
   const hand = useRef<{ x: number; y: number } | null>(null);
   const drag = {
@@ -110,7 +113,7 @@ export default function App() {
         {to < 0 ? (
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); }}>
             <h2>What happens when you ask an AI app something?</h2>
-            <p>This is the help assistant of a made-up outdoor shop. Ask it something and follow your question through all {STEPS.length} steps, with the real values of each.</p>
+            <p>This is the help assistant of a made-up clinic. Ask it something and follow your question through all {STEPS.length} steps, with the real values of each.</p>
             <label htmlFor="q">Your question</label>
             <div className="row">
               <input id="q" value={text} onChange={(e) => setText(e.target.value)} maxLength={140} autoComplete="off" enterKeyHint="go" />
@@ -119,16 +122,18 @@ export default function App() {
             <div className="picks" role="group" aria-label="Questions to try">
               {EXAMPLES.map((x) => <button type="button" key={x.label} disabled={!t} onClick={() => ask(x.text)}>{x.label}</button>)}
             </div>
+            <p className="tech">A demo to learn from, not medical advice. Everything stays in your browser.</p>
             {state === 'failed' && <p role="alert">Something could not be loaded. Please reload the page.</p>}
           </form>
         ) : t && (
           <>
             <ol className="dots" aria-label="Steps">
-              {STEPS.map((s, i) => <li key={s.id}><button className={i <= at ? 'got' : ''} aria-current={i === to ? 'step' : undefined} aria-label={`Step ${i + 1}: ${s.title}`} title={s.title} onClick={() => jump(i)}>{i + 1}</button></li>)}
+              {STEPS.map((s, i) => <li key={s.id}><button className={i <= at ? 'got' : ''} aria-current={i === to ? 'step' : undefined} aria-label={`Step ${i + 1}: ${s.title}`} title={s.title} disabled={i > LAST} onClick={() => jump(i)}>{i + 1}</button></li>)}
             </ol>
             <div className="words" key={at}>
               <div role="status">
                 <h2>{step.title}</h2>
+                {t.urgent && at === LAST && <p className="alarm">{URGENT_REPLY}</p>}
                 <p>{words}</p>
               </div>
               <p className="tech"><b>{step.tech}.</b> {step.technical(t)}</p>

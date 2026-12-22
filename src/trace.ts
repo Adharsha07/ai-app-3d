@@ -2,7 +2,7 @@ import { Tiktoken } from 'js-tiktoken/lite';
 import ranks from 'js-tiktoken/ranks/r50k_base';
 import { cosine, createEmbedder } from './sim/embed';
 import { tokenize } from './sim/text';
-import { FALLBACK, LEXICON, PAGES, RULES, SUBJECTS, type Page } from './help';
+import { FALLBACK, LEXICON, PAGES, RULES, SUBJECTS, URGENT, type Page } from './help';
 
 /**
  * One question on its way through an AI application, worked out for real: the tokens come from the public tokenizer of
@@ -19,6 +19,8 @@ export interface Turn { token: Token; choices: Choice[]; from: { part: number; a
 export interface Claim { text: string; share: number; page: Page | null }
 export interface Trace {
   question: string;
+  /** The words that sounded like an emergency. Then the question ends at the checks and never reaches the AI. */
+  urgent: string | null;
   masked: string;
   hidden: string[];
   tokens: Token[];
@@ -57,6 +59,8 @@ export function mask(text: string) {
   const masked = text
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]*\w/g, swap('EMAIL'))
     .replace(/\b(?:\d[ -]?){13,16}\b/g, swap('CARD'))
+    .replace(/\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/g, swap('BIRTH DATE'))
+    .replace(/\b\d{4}-\d{4}\b|(?<=(?:patient|insurance) (?:number|no\.?|id) (?:is )?)[\w-]*\d[\w-]*/gi, swap('PATIENT NO'))
     .replace(/\+?\d[\d ()-]{7,}\d/g, swap('PHONE'));
   return { masked, hidden };
 }
@@ -95,7 +99,7 @@ export function trace(question: string): Trace {
   const { masked, hidden } = mask(question);
   const tokens = toTokens(masked);
   // the mask itself says nothing about the subject
-  const about = masked.replace(/\bmy (?:email|card|phone)(?: number)? is\b/gi, ' ').replace(/\[[A-Z]+\]/g, ' ');
+  const about = masked.replace(/\b(?:my (?:email|card|phone|patient|insurance)(?: number| no| id)? is|i was born on)\b/gi, ' ').replace(/\[[A-Z ]+\]/g, ' ');
   const { vector, matched } = embed(about);
   const asked = [...new Set(tokenize(about))];
   const hits: Hit[] = PLACES.map(({ page, vector: v }) => {
@@ -109,7 +113,7 @@ export function trace(question: string): Trace {
   const used = hits.filter((h) => h.used);
 
   const parts: Part[] = [
-    { kind: 'rules', title: 'Rules of the shop', text: `${RULES} ${FALLBACK}`, tokens: [] },
+    { kind: 'rules', title: 'Rules of the clinic', text: `${RULES} ${FALLBACK}`, tokens: [] },
     ...used.map((h) => ({ kind: 'page' as const, title: `Page: ${h.page.title}`, text: h.page.text, tokens: [] })),
     { kind: 'question', title: 'Your question', text: masked, tokens: [] },
   ];
@@ -132,7 +136,7 @@ export function trace(question: string): Trace {
     return { text, share: best?.share ?? 0, page: best?.page ?? null };
   });
   return {
-    question, masked, hidden, tokens, vector, matched: matched.map((m) => m.word), hits, parts, turns, answer, claims,
+    question, urgent: URGENT.exec(question)?.[0] ?? null, masked, hidden, tokens, vector, matched: matched.map((m) => m.word), hits, parts, turns, answer, claims,
     source: used.length ? claims[0]?.page ?? null : null,
     passed: used.length ? claims.every((c) => c.share >= 0.8) : answer === FALLBACK,
     tokensIn: parts.reduce((n, p) => n + p.tokens.length, 0), tokensOut: turns.length,

@@ -4,7 +4,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /** Every colour says what a piece of data is, in all steps: yours, from the pages, a fixed rule, or made by the model. */
-export type Tone = 'you' | 'page' | 'rule' | 'model' | 'ok' | 'stop' | 'plain';
+export type Tone = 'you' | 'page' | 'rule' | 'model' | 'ok' | 'stop' | 'alarm' | 'plain';
 export const TONES: Record<Tone, { side: string; face: string; ink: string }> = {
   you: { side: '#ff5a36', face: '#ffe4db', ink: '#5e1a08' },
   page: { side: '#0b7f83', face: '#dcf0ef', ink: '#05484b' },
@@ -12,6 +12,7 @@ export const TONES: Record<Tone, { side: string; face: string; ink: string }> = 
   model: { side: '#6b4fbb', face: '#ece6fb', ink: '#35227a' },
   ok: { side: '#217a3c', face: '#dff3e5', ink: '#12502a' },
   stop: { side: '#b36b00', face: '#fff0cc', ink: '#5f3a00' },
+  alarm: { side: '#c0262d', face: '#fde4e4', ink: '#6d0f14' },
   plain: { side: '#c3d1d2', face: '#ffffff', ink: '#10303b' },
 };
 export const SANS = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
@@ -89,7 +90,7 @@ export function note(text: string, tone: Tone, { width = 300, size = 20, sub = '
   g.userData.size = { w: w + 10, h: h + 10 };
   return g;
 }
-/** Text in the air that always faces the visitor. */
+/** Text in the air that always faces the viewer. */
 export function tag(text: string, size: number, color: string, back = 'rgba(255,255,255,0.86)') {
   const w = widthOf(text, size) + size, h = size * 1.5;
   const s = new Sprite(new SpriteMaterial({ map: paper(w, h, (c) => { c.fillStyle = back; c.beginPath(); c.roundRect(0, 0, w, h, h / 2); c.fill(); write(c, [text], w / 2, h * 0.68, size, color, { align: 'center' }); }).map, toneMapped: false, depthWrite: false }));

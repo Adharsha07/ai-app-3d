@@ -52,3 +52,5 @@ pre { margin: 4px 0 0; padding: 10px 12px; max-height: 210px; overflow: auto; ba
   .dots button { width: 26px; height: 26px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { canvas { transition: none; } }
+.alarm { margin: 2px 0 10px; padding: 10px 14px; border-radius: 10px; background: #c0262d; color: #fff; font-weight: 700; }
+.dots button:disabled { opacity: 0.4; cursor: default; }

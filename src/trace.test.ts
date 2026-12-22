@@ -3,7 +3,7 @@ import { EXAMPLES, FALLBACK, PAGES } from './help';
 import { FLOOR, mask, toTokens, trace } from './trace';
 
 describe('a question on its way through the application', () => {
-  it.each([['Worn boots', 'returns-2'], ['Delivery', 'delivery-1'], ['Password', 'account-1'], ['With private data', 'refund-1']])('“%s” is answered from the right page, word for word', (label, id) => {
+  it.each([['Blood test', 'test-1'], ['More tablets', 'medicine-1'], ['Cancel a visit', 'visit-1'], ['With private data', 'scan-1'], ['Medical advice', 'advice-1']])('“%s” is answered from the right page, word for word', (label, id) => {
     const t = trace(EXAMPLES.find((e) => e.label === label)!.text);
     expect(t.hits[0].page.id).toBe(id);
     expect(t.answer).toBe(PAGES.find((p) => p.id === id)!.text);
@@ -39,8 +39,14 @@ describe('a question on its way through the application', () => {
     expect(mask('Mail sam.reed@example.com or call +44 20 7946 0958, card 4111 1111 1111 1111')).toEqual({
       masked: 'Mail [EMAIL] or call [PHONE], card [CARD]', hidden: ['sam.reed@example.com', '4111 1111 1111 1111', '+44 20 7946 0958'],
     });
-    const t = trace('My email is sam.reed@example.com, when do I get my refund?');
-    expect(JSON.stringify([t.masked, t.tokens, t.parts])).not.toContain('sam.reed');
+    const t = trace('My patient number is 4471-2093, born 12/04/1986, when do I get my scan results?');
+    expect(JSON.stringify([t.masked, t.tokens, t.parts])).not.toMatch(/4471|1986/);
+  });
+
+  it('stops an emergency, and nothing else', () => {
+    for (const q of ['I have strong chest pain, what should I do?', 'my dad can’t breathe', 'I want to end my life', 'severe bleeding after a fall']) expect(trace(q).urgent, q).toBeTruthy();
+    for (const e of EXAMPLES) expect(!!trace(e.text).urgent).toBe(e.label === 'Urgent');
+    for (const p of PAGES) expect(trace(p.text).urgent).toBeNull();
   });
 
   it('uses the real tokenizer', () => {

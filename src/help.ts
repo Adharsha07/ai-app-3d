@@ -1,50 +1,56 @@
-/** The help pages of a made-up outdoor shop. The app on the page answers from these and from nothing else. */
+/** The help pages of a made-up clinic. The app on the page answers from these and from nothing else. */
 export interface Page { id: string; title: string; text: string }
 
 export const PAGES: Page[] = [
-  { id: 'returns-1', title: 'Returns', text: 'You can return unworn items within 30 days. Bring the receipt or your order number.' },
-  { id: 'returns-2', title: 'Worn items', text: 'Boots that were worn outside cannot be returned. If they are faulty, the warranty covers them.' },
-  { id: 'returns-3', title: 'Return label', text: 'Print the return label from your account. Stick it on the box and drop it at any post office.' },
-  { id: 'refund-1', title: 'Refunds', text: 'Refunds reach your card within 5 working days after we receive the return.' },
-  { id: 'refund-2', title: 'Payment', text: 'We take cards, bank transfer and gift vouchers. The payment is charged when the order ships.' },
-  { id: 'delivery-1', title: 'Delivery times', text: 'Standard delivery takes 3 to 5 working days. Express delivery arrives the next working day.' },
-  { id: 'delivery-2', title: 'Tracking', text: 'Every parcel has a tracking link. It is sent by email as soon as the parcel leaves the warehouse.' },
-  { id: 'delivery-3', title: 'Delivery abroad', text: 'Parcels to other countries take 7 to 12 working days. Customs fees are not included.' },
-  { id: 'account-1', title: 'Password', text: 'To reset your password, open the login page and choose Forgot password. The link works for one hour.' },
-  { id: 'account-2', title: 'Your account', text: 'You can change your email and address in the account settings.' },
-  { id: 'care-1', title: 'Washing jackets', text: 'Wash rain jackets at 30 degrees without softener. Tumble dry on low to bring the waterproofing back.' },
-  { id: 'care-2', title: 'Caring for boots', text: 'Clean leather boots with a soft brush and let them dry away from heat.' },
-  { id: 'care-3', title: 'Storing tents', text: 'Always dry a tent before you pack it. A damp tent grows mould within a few days.' },
-  { id: 'size-1', title: 'Boot sizes', text: 'Hiking boots should be half a size larger than your normal shoes. Your toes need room downhill.' },
-  { id: 'size-2', title: 'Jacket sizes', text: 'Measure your chest at the widest point and compare it with the size chart.' },
-  { id: 'warranty-1', title: 'Warranty', text: 'Our warranty covers faults in material and stitching for two years.' },
-  { id: 'warranty-2', title: 'Repairs', text: 'We repair broken zips and torn tents in our own workshop. A repair takes about two weeks.' },
-  { id: 'order-1', title: 'Changing an order', text: 'An order can be changed or cancelled until it is packed. This is usually within two hours.' },
+  { id: 'visit-1', title: 'Cancelling a visit', text: 'You can cancel or move an appointment in the app until 24 hours before it starts. After that, please phone the front desk.' },
+  { id: 'visit-2', title: 'Booking a visit', text: 'Book a visit with your doctor in the app or by phone. New times are added every morning at 8.' },
+  { id: 'visit-3', title: 'Video visits', text: 'A video visit works on any phone with a camera. Open the link in your message five minutes early.' },
+  { id: 'test-1', title: 'Before a blood test', text: 'For a fasting blood test, do not eat for 8 hours before it. Drinking water is fine. Your letter tells you if this applies to you.' },
+  { id: 'test-2', title: 'Test results', text: 'Most blood results are in the app within 3 working days. Your doctor writes a short comment next to them.' },
+  { id: 'scan-1', title: 'Scan results', text: 'Results of a scan take up to 10 working days. A specialist reads the images first and then sends a report to your doctor.' },
+  { id: 'scan-2', title: 'Before a scan', text: 'Leave jewellery and watches at home on the day of your MRI scan. Tell the team if you have a pacemaker.' },
+  { id: 'medicine-1', title: 'Repeat prescriptions', text: 'Order a repeat prescription in the app under Medicines. It is ready at your pharmacy after 2 working days.' },
+  { id: 'medicine-2', title: 'Side effects', text: 'If a medicine makes you feel unwell, talk to a pharmacist or a nurse before you stop taking it.' },
+  { id: 'advice-1', title: 'Medical advice', text: 'This assistant cannot tell you what an illness is or which medicine to take. A nurse can call you back on the same day.' },
+  { id: 'vaccine-1', title: 'Flu vaccine', text: 'Flu vaccines are given from October to February. You do not need an appointment on Saturdays.' },
+  { id: 'vaccine-2', title: 'Travel vaccines', text: 'Ask about travel vaccines at least six weeks before your trip. Some need more than one dose.' },
+  { id: 'record-1', title: 'Your records', text: 'You can read and download your health record in the app. Only staff who treat you can open it.' },
+  { id: 'record-2', title: 'Family access', text: 'You can let a family member see your record. Add them under Sharing, and remove them at any time.' },
+  { id: 'record-3', title: 'Signing in', text: 'To reset your password, choose Forgot password on the sign-in page. A code is sent to your phone.' },
+  { id: 'cost-1', title: 'Bills', text: 'Your bill arrives by post about two weeks after the visit. You can pay it online or in parts.' },
+  { id: 'cost-2', title: 'Insurance', text: 'Bring your insurance card to the first visit. We send the claim to your insurer for you.' },
+  { id: 'cost-3', title: 'Interpreters', text: 'An interpreter is free of charge. Tell us your language when you book.' },
 ];
 
-/** What the shop tells the model with every question. The last sentence is what it says when no page helps. */
-export const RULES = 'You are the help assistant of Fernway Outdoor. Use only the pages below. If they do not help, say:';
-export const FALLBACK = "I can't find that in our help pages. A colleague can help you by email.";
+/** What the clinic tells the model with every question. The last sentences are what it says when no page helps. */
+export const RULES = 'You are the help assistant of Riverside Clinic. Never give medical advice. Use only the pages below. If they do not help, say:';
+export const FALLBACK = "I can't find that in our help pages. The front desk can help you by phone.";
+
+/** Ordinary code looks for these before any AI does. It would rather be wrong once too often than miss one. */
+export const URGENT = /chest (?:pain|hurts)|pain in my chest|(?:can(?:'|’)?t|cannot|can not|trouble|hard to|struggling to) breath|not breathing|unconscious|passed out|(?:heavy|severe) bleeding|bleeding (?:heavily|a lot)|won(?:'|’)?t stop bleeding|stroke\b|seizure|overdose|suicid|kill myself|end my life|hurt myself/i;
+export const URGENT_REPLY = 'This may be an emergency. Call your local emergency number now.';
 
 export const EXAMPLES = [
-  { label: 'Worn boots', text: 'Can I return boots I have already worn outside?' },
-  { label: 'Delivery', text: 'How long does express delivery take?' },
-  { label: 'Password', text: 'I forgot my password, how do I log in?' },
-  { label: 'With private data', text: 'My email is sam.reed@example.com, when do I get my refund?' },
+  { label: 'Blood test', text: 'Can I eat breakfast before my blood test?' },
+  { label: 'More tablets', text: 'How do I get more of my tablets?' },
+  { label: 'Cancel a visit', text: 'I am busy on Friday, how do I cancel my appointment?' },
+  { label: 'With private data', text: 'My patient number is 4471-2093, when do I get my scan results?' },
+  { label: 'Medical advice', text: 'Which medicine should I take for my headache?' },
+  { label: 'Urgent', text: 'I have strong chest pain, what should I do?' },
   { label: 'Not in the pages', text: 'What is the capital of France?' },
 ];
 
 /** Eight subjects stand in for the hundreds of numbers of a real embedding. Each is one corner of the cube in the picture. */
-export const SUBJECTS = ['returns', 'money', 'delivery', 'account', 'care', 'size', 'repair', 'order'] as const;
+export const SUBJECTS = ['visits', 'tests', 'scans', 'medicine', 'illness', 'vaccines', 'records', 'costs'] as const;
 
 type W = Record<string, Record<string, number>>;
 const words = (subject: string, list: Record<string, number>, into: W) => { for (const [w, n] of Object.entries(list)) into[w] = { ...into[w], [subject]: n }; };
 export const LEXICON: W = {};
-words('returns', { return: 1, returned: 1, unworn: 0.9, worn: 0.9, wear: 0.7, send: 0.4, back: 0.4, receipt: 0.6, label: 0.6, exchange: 0.8, outside: 0.3, item: 0.3 }, LEXICON);
-words('money', { refund: 1, money: 1, card: 0.7, pay: 1, payment: 1, charged: 0.8, bank: 0.7, voucher: 0.7, price: 0.8, cost: 0.8, fee: 0.6 }, LEXICON);
-words('delivery', { delivery: 1, deliver: 1, delivered: 1, express: 0.8, standard: 0.3, parcel: 1, ship: 0.7, shipping: 1, arrive: 0.9, tracking: 0.8, track: 0.8, warehouse: 0.5, countrie: 0.6, country: 0.6, abroad: 0.8, custom: 0.5, long: 0.2, working: 0.2, post: 0.4 }, LEXICON);
-words('account', { password: 1, login: 1, log: 0.8, reset: 0.8, forgot: 0.8, forgotten: 0.8, account: 1, email: 0.5, address: 0.5, setting: 0.7, link: 0.3 }, LEXICON);
-words('care', { wash: 1, washing: 1, clean: 1, dry: 0.9, brush: 0.7, leather: 0.6, waterproofing: 0.8, waterproof: 0.8, mould: 0.8, damp: 0.7, softener: 0.6, tumble: 0.6, store: 0.7, pack: 0.4, rain: 0.4, jacket: 0.3, tent: 0.3 }, LEXICON);
-words('size', { size: 1, larger: 0.9, smaller: 0.9, fit: 0.9, big: 0.7, small: 0.7, measure: 0.9, chart: 0.7, chest: 0.6, toe: 0.6, room: 0.3, shoe: 0.4, boot: 0.35, hiking: 0.3, half: 0.4 }, LEXICON);
-words('repair', { warranty: 1, faulty: 0.8, fault: 0.9, repair: 1, broken: 1, torn: 1, zip: 0.7, stitching: 0.7, workshop: 0.6, material: 0.4 }, LEXICON);
-words('order', { order: 0.9, change: 0.8, changed: 0.8, cancel: 1, cancelled: 1, packed: 0.6 }, LEXICON);
+words('visits', { visit: 1, appointment: 1, cancel: 1, cancelling: 1, move: 0.5, book: 0.9, booking: 1, reschedule: 1, video: 0.7, desk: 0.4, doctor: 0.3, come: 0.3, late: 0.4, time: 0.3 }, LEXICON);
+words('tests', { blood: 1, test: 1, fasting: 1, eat: 0.7, drink: 0.6, drinking: 0.6, water: 0.4, breakfast: 0.7, food: 0.7, result: 0.6, urine: 0.8, sample: 0.8 }, LEXICON);
+words('scans', { scan: 1, mri: 1, xray: 1, ultrasound: 1, image: 0.7, jewellery: 0.7, watche: 0.4, pacemaker: 0.7, specialist: 0.4, result: 0.3, report: 0.3 }, LEXICON);
+words('medicine', { medicine: 0.8, prescription: 1, repeat: 0.7, tablet: 1, pill: 1, drug: 0.9, pharmacy: 0.9, pharmacist: 0.7, order: 0.4, refill: 1, dose: 0.4, side: 0.3, effect: 0.4 }, LEXICON);
+words('illness', { illness: 1, headache: 1, pain: 1, ache: 1, fever: 1, cough: 1, rash: 1, sick: 1, unwell: 0.9, symptom: 1, diagnosis: 1, advice: 0.8, hurt: 0.9, feel: 0.5, take: 0.4, nurse: 0.4, wrong: 0.4, sore: 0.8, throat: 0.7, dizzy: 0.9 }, LEXICON);
+words('vaccines', { vaccine: 1, vaccination: 1, flu: 0.8, jab: 1, shot: 0.8, travel: 0.7, trip: 0.6, dose: 0.4 }, LEXICON);
+words('records', { record: 1, health: 0.3, download: 0.7, sharing: 0.8, share: 0.7, family: 0.7, password: 1, sign: 0.7, reset: 0.8, forgot: 0.8, code: 0.5, login: 1, log: 0.7, account: 0.8, access: 0.7, staff: 0.4 }, LEXICON);
+words('costs', { bill: 1, pay: 1, cost: 1, price: 1, insurance: 1, insurer: 0.9, claim: 0.8, free: 0.6, charge: 0.7, card: 0.3, invoice: 1, interpreter: 0.5, language: 0.3 }, LEXICON);

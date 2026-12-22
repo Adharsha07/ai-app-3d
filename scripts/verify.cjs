@@ -32,14 +32,19 @@ const LAPTOP = { viewport: { width: 1100, height: 700 } }, PHONE = { viewport: {
     ok(`${where}: “${pick}” ends as expected`, last.includes(end), last.replace(/\s+/g, ' '));
     return p;
   };
-  await walk('laptop', LAPTOP, 'Worn boots', '"source": "returns-2"');
-  const p = await walk('phone', PHONE, 'With private data', '"source": "refund-1"');
-  ok('a private detail is hidden from the second step on', !(await p.locator('.card').innerText()).includes('sam.reed'));
+  await walk('laptop', LAPTOP, 'Blood test', '"source": "test-1"');
+  const p = await walk('phone', PHONE, 'With private data', '"source": "scan-1"');
+  ok('a private detail is hidden from the second step on', !(await p.locator('.card').innerText()).includes('4471'));
   await p.locator('.nav .main').click();
   await p.fill('#q', 'Do you sell purple elephants?');
   await p.keyboard.press('Enter');
   for (let i = 0; i < 9; i++) await p.locator('.nav .main').click();
   ok('a question of your own that no page answers says so', (await p.locator('pre').textContent()).includes('"source": null'));
+
+  const u = await open({ ...PHONE, reducedMotion: 'reduce' });
+  await u.locator('.picks button', { hasText: 'Urgent' }).click();
+  await u.locator('.nav .main').click();
+  ok('an emergency shows what to do and goes no further', /emergency number/.test(await u.locator('.alarm').innerText()) && (await u.locator('.dots button:disabled').count()) === 8 && (await u.locator('.nav .main').innerText()) === 'Ask something else');
 
   const m = await open({ viewport: { width: 700, height: 480 } });
   const shot = async () => (await m.locator('canvas').screenshot()).toString('base64');

@@ -3,7 +3,7 @@ import {
   PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type Object3D,
 } from 'three';
 import { at, block, clamp, easeOut, grow, matt, MONO, note, paper, pop, smooth, solid, tag, TONES, widthOf, wrap, write, type Tone } from './blocks';
-import { FALLBACK, SUBJECTS } from './help';
+import { FALLBACK, SUBJECTS, URGENT_REPLY } from './help';
 import { CONTEXT, PLACES, type Trace } from './trace';
 
 /**
@@ -16,15 +16,16 @@ const white = (more = {}) => matt('#ffffff', more);
 const show = (text: string) => text.replace(/\n/g, '↵');
 
 /** The window of the app, with the question and as much of the answer as has arrived. */
-function appWindow(t: Trace) {
-  const W = 430, H = 290;
+function appWindow(t: Trace, whole = false) {
+  const W = 430;
+  const asked = wrap(t.question, 320, 19, undefined, 500), answered = wrap(t.answer, 372, 19, undefined, 500);
+  const H = whole ? Math.max(290, 160 + (asked.length + answered.length) * 24.4) : 290;
   const sheet = paper(W, H);
   const g = block(sheet, 'rule', 18);
-  const asked = wrap(t.question, 270, 19, undefined, 500), answered = wrap(t.answer, 330, 19, undefined, 500);
   const draw = (question: number, letters: number, sent: boolean) => sheet.redraw((c) => {
     c.fillStyle = '#f7faf9'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#10303b'; c.fillRect(0, 0, W, 40);
-    write(c, ['Fernway Outdoor · Help'], 16, 27, 18, '#fff');
+    write(c, ['Riverside Clinic · Help'], 16, 27, 18, '#fff');
     if (question > 0) {
       const w = Math.max(...asked.map((l) => widthOf(l, 19, undefined, 500))) + 28, h = asked.length * 24.4 + 18;
       c.globalAlpha = question;
@@ -37,13 +38,13 @@ function appWindow(t: Trace) {
       let left = letters;
       const lines = answered.map((l) => { const part = l.slice(0, Math.max(0, left)); left -= l.length + 1; return part; }).filter(Boolean);
       const y = 66 + asked.length * 24.4 + 22, h = answered.length * 24.4 + 18;
-      c.fillStyle = TONES.model.side; c.beginPath(); c.roundRect(14, y, 362, h, 14); c.fill();
-      c.fillStyle = TONES.model.face; c.beginPath(); c.roundRect(16, y + 2, 358, h - 4, 12); c.fill();
+      c.fillStyle = TONES.model.side; c.beginPath(); c.roundRect(14, y, 402, h, 14); c.fill();
+      c.fillStyle = TONES.model.face; c.beginPath(); c.roundRect(16, y + 2, 398, h - 4, 12); c.fill();
       write(c, lines, 30, y + 26, 19, TONES.model.ink, { weight: 500 });
       if (sent && t.source) { c.fillStyle = TONES.page.side; const s = `Source: ${t.source.title}`; const w = widthOf(s, 15) + 20; c.beginPath(); c.roundRect(14, y + h + 7, w, 25, 12); c.fill(); write(c, [s], 24, y + h + 25, 15, '#fff'); }
     }
   });
-  return { g, draw };
+  return { g, draw, H };
 }
 
 /** 1: the app packs the question into a request. */
@@ -51,7 +52,7 @@ function request(t: Trace): Station {
   const group = new Group();
   const app = appWindow(t);
   group.add(at(app.g, 0, 180, -30));
-  const json = ['POST /chat', '{', ...wrap(`"message": "${t.question}",`, 270, 15, MONO, 500).map((l) => `  ${l}`), '  "visitor": "v-4821",', '  "stream": true', '}'];
+  const json = ['POST /chat', '{', ...wrap(`"message": "${t.question}",`, 270, 15, MONO, 500).map((l) => `  ${l}`), '  "session": "s-4821",', '  "stream": true', '}'];
   const sheet = paper(310, json.length * 20 + 18, (c) => { c.fillStyle = '#10303b'; c.fillRect(0, 0, 310, 400); write(c, json, 14, 25, 15, '#ffe4db', { font: MONO, weight: 500, gap: 20 / 15 }); });
   const packet = block(sheet, 'you', 14);
   group.add(packet);
@@ -68,25 +69,31 @@ function request(t: Trace): Station {
   };
 }
 
-/** 2: three checks before anything clever happens. */
+/** 2: four checks before anything clever happens. An emergency goes no further. */
 function gateway(t: Trace): Station {
   const group = new Group();
-  const names: [string, string][] = [['Signed in?', 'Yes'], ['Too often?', 'No'], ['Private data?', t.hidden.length ? `${t.hidden.length} hidden` : 'None']];
-  const packet = solid(38, 30, 38, matt(TONES.you.side, { emissive: '#ff4a22', emissiveIntensity: 0.25 }), 8);
+  const checks: [string, string, Tone, string][] = [
+    ['Signed in?', 'Yes', 'ok', '#48d597'], ['Too often?', 'No', 'ok', '#48d597'],
+    ['Urgent?', t.urgent ? 'Yes' : 'No', t.urgent ? 'alarm' : 'ok', t.urgent ? '#ff3b3b' : '#48d597'],
+    ['Private?', t.hidden.length ? `${t.hidden.length} hidden` : 'No', t.hidden.length ? 'stop' : 'ok', t.hidden.length ? '#ffb020' : '#48d597'],
+  ];
+  const packet = solid(34, 28, 34, matt(TONES.you.side, { emissive: '#ff4a22', emissiveIntensity: 0.25 }), 8);
   group.add(packet);
-  const gates = names.map(([name, result], i) => {
-    const x = (i - 1) * 150, g = at(new Group(), x, 0);
-    for (const e of [-1, 1]) g.add(at(solid(12, 150, 26, white()), e * 52, 75));
-    g.add(at(solid(134, 38, 30, matt('#22333b'), 8), 0, 162));
+  const gates = checks.map(([name, result, tone, color], i) => {
+    const x = (i - 1.5) * 116, g = at(new Group(), x, 0);
+    for (const e of [-1, 1]) g.add(at(solid(11, 150, 26, white()), e * 42, 75));
+    g.add(at(solid(108, 38, 30, matt('#22333b'), 8), 0, 162));
     const lamp = matt('#8fa3ad', { emissive: '#8fa3ad', emissiveIntensity: 0.3 });
-    g.add(at(solid(96, 8, 4, lamp, 2), 0, 150, 17));
-    g.add(at(note(name, 'plain', { size: 20, fit: true, pad: 7, d: 6, width: 160 }), 0, 212));
-    const answer = at(note(result, i === 2 && t.hidden.length ? 'stop' : 'ok', { size: 20, fit: true, pad: 7, d: 8, width: 160 }), 0, 176, 26);
+    g.add(at(solid(78, 8, 4, lamp, 2), 0, 150, 17));
+    g.add(at(note(name, 'plain', { size: 18, fit: true, pad: 7, d: 6, width: 160 }), 0, 212));
+    const answer = at(note(result, tone, { size: 19, fit: true, pad: 7, d: 8, width: 160 }), 0, 176, 26);
     g.add(answer);
     group.add(g);
-    return { x, lamp, answer, color: new Color(i === 2 && t.hidden.length ? '#ffb020' : '#48d597') };
+    return { x, lamp, answer, color: new Color(color) };
   });
-  const passed = at(note(t.masked, 'you', { width: 420, size: 20 }), 0, 0, 0);
+  // an emergency stops in the third gate
+  const end = t.urgent ? gates[2].x : 250;
+  const passed = at(note(t.urgent ? URGENT_REPLY : t.masked, t.urgent ? 'alarm' : 'you', { width: 420, size: 20 }), 0, 0, 0);
   group.add(passed);
   const high = (passed.userData.size as { h: number }).h;
   passed.position.set(0, 256 + high / 2, 0);
@@ -94,9 +101,10 @@ function gateway(t: Trace): Station {
   return {
     group, len: 4.6,
     act(s) {
-      const x = -250 + 500 * clamp((s - 0.2) / 3.6);
+      const x = Math.min(end, -250 + 500 * clamp((s - 0.2) / 3.6));
       packet.position.set(x, 22 + Math.abs(Math.sin(s * 5)) * (s < 3.8 ? 5 : 0), 0);
       packet.visible = x < 249;
+      if (x === end) packet.position.y = 22;
       gates.forEach((g) => {
         const k = clamp((x - g.x + 20) / 34);
         g.lamp.color.copy(grey).lerp(g.color, k); g.lamp.emissive.copy(g.lamp.color); g.lamp.emissiveIntensity = 0.3 + k * 0.7;
@@ -215,7 +223,7 @@ function search(t: Trace): Station {
     return { line, to };
   });
   const list = used.length
-    ? used.map((h, i) => at(note(h.page.title, 'page', { width: 160, size: 20, sub: `score ${h.score.toFixed(2)}` }), 144, 268 - i * 84, 20))
+    ? used.map((h, i) => at(note(h.page.title, 'page', { width: 160, size: 18, sub: `score ${h.score.toFixed(2)}` }), 144, 268 - i * 84, 20))
     : [at(note('No page is close enough', 'stop', { width: 160, size: 20, sub: `best: ${t.hits[0].score.toFixed(2)}` }), 144, 200, 20)];
   list.forEach((o) => group.add(o));
   return {
@@ -417,8 +425,8 @@ function check(t: Trace): Station {
 /** 10: the answer appears word by word, and the app writes down what happened. */
 function answer(t: Trace): Station {
   const group = new Group();
-  const app = appWindow(t);
-  group.add(at(app.g, 0, 206, -20));
+  const app = appWindow(t, true);
+  group.add(at(app.g, 0, 61 + app.H / 2, -20));
   const log = note(`in ${t.tokensIn} · out ${t.tokensOut} · pages ${t.parts.length - 2} · check ${t.passed ? 'passed' : 'failed'}`, 'plain', { width: 430, size: 15, font: MONO, weight: 500 });
   group.add(at(log, 0, 26, 40));
   const say = 2.6;
