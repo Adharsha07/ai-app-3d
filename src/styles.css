@@ -1,0 +1,54 @@
+:root { --ink: #10303b; --soft: #48626c; --line: #a9bfc1; --you: #ff5a36; --floor: #dfe9e7; --sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; --mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--floor); color: var(--ink); font: 17px/1.45 var(--sans); }
+button, input { font: inherit; color: inherit; }
+h1, h2, p { margin: 0; }
+:focus-visible { outline: 3px solid #1756d3; outline-offset: 2px; }
+.app { position: fixed; inset: 0; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+.on canvas { opacity: 1; }
+header { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; pointer-events: none; }
+header > a, header > button { pointer-events: auto; }
+h1 { font-size: 22px; line-height: 1.2; }
+header a { color: var(--ink); font-size: 15px; }
+.btn { border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; min-height: 44px; padding: 6px 14px; font-weight: 700; font-size: 15.5px; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: #dce8e7; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.main { background: var(--ink); color: #fff; }
+.btn.main:hover:not(:disabled) { background: #24505e; }
+.card { position: absolute; left: 20px; bottom: 20px; width: 400px; max-height: calc(100dvh - 90px); display: flex; flex-direction: column; gap: 12px; background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 18px 40px -24px rgba(16, 48, 59, 0.6); }
+h2 { font-size: 23px; line-height: 1.2; margin-bottom: 6px; text-wrap: balance; }
+form { display: grid; gap: 10px; overflow-y: auto; margin: -4px; padding: 4px; }
+label { font-weight: 700; margin-bottom: -6px; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; border: 1.5px solid var(--ink); border-radius: 10px; padding: 8px 12px; font-size: 16px; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.picks button { border: 1.5px solid var(--line); border-radius: 999px; background: #fff; min-height: 36px; padding: 4px 13px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.picks button:hover:not(:disabled) { border-color: var(--ink); }
+.dots { list-style: none; display: flex; justify-content: space-between; gap: 2px; margin: 0; padding: 0; }
+.dots button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--soft); font-weight: 700; font-size: 14px; cursor: pointer; }
+.dots .got { border-color: #c5330f; background: #c5330f; color: #fff; }
+.dots [aria-current] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.words { display: grid; gap: 10px; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.tech { font-size: 14px; color: var(--soft); }
+.tech b { color: var(--ink); }
+summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 4px 0; }
+pre { margin: 4px 0 0; padding: 10px 12px; max-height: 210px; overflow: auto; background: #eef3f2; border-radius: 8px; font: 500 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nav { display: flex; gap: 8px; }
+.nav .main { flex: 1; }
+@media (max-width: 760px) {
+  header { padding: 10px 14px; }
+  h1 { font-size: 18px; }
+  header a { font-size: 13.5px; text-align: right; }
+  header .btn { min-height: 38px; font-size: 14px; padding: 4px 11px; }
+  .card { left: 0; right: 0; bottom: 0; width: auto; max-height: 56dvh; border-radius: 16px 16px 0 0; padding: 14px 16px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
+  .card p { font-size: 16px; }
+  .card .tech { font-size: 13.5px; }
+  h2 { font-size: 20px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .card { left: 0; bottom: 0; width: 46vw; max-height: calc(100dvh - 58px); border-radius: 0 14px 0 0; padding: 10px 14px; gap: 8px; }
+  .dots button { width: 26px; height: 26px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { canvas { transition: none; } }
