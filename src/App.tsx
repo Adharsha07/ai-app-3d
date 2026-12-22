@@ -27,6 +27,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState<Now>({ step: 0, share: 0, marks: [], ended: false });
   const [open, setOpen] = useState(false);
+  const [rested, setRested] = useState(false);
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<'loading' | 'on' | 'flat' | 'failed'>('loading');
 
@@ -42,9 +43,9 @@ export default function App() {
         if (!live) return;
         const p = createProjector(canvas.current!, board.current!, still, setNow);
         const fit = () => {
-          const f = foot.current!.getBoundingClientRect(), y = top.current!.getBoundingClientRect().bottom - 4, W = window.innerWidth, H = window.innerHeight, start = !!foot.current!.querySelector('form');
+          const f = foot.current!.getBoundingClientRect(), y = top.current!.getBoundingClientRect().bottom - 4, W = window.innerWidth, H = window.innerHeight, start = !!foot.current!.querySelector('form'), side = !!document.querySelector('aside') && f.width < W;
           // on a wide start page the heart has the right half for itself
-          p.size(W, H, start && W >= 900 ? { x: W * 0.52, y: H * 0.06, w: W * 0.48, h: H * 0.88 } : { x: 0, y, w: W, h: Math.max(150, f.top - y - 12) }, start);
+          p.size(W, H, start && W >= 900 ? { x: W * 0.52, y: H * 0.06, w: W * 0.48, h: H * 0.88 } : { x: 0, y, w: f.width, h: Math.max(150, f.top - y - 12) }, start ? 'start' : side ? 'beside' : 'film');
         };
         measure.current = fit;
         fit();
@@ -66,7 +67,7 @@ export default function App() {
   const ask = (q: string) => {
     if (!run.current || !q.trim()) return;
     next.current = run.current(q.trim());
-    setText(q); setT(next.current); setAsking(false); setOpen(false); setPlaying(!still && !!show.current);
+    setText(q); setT(next.current); setAsking(false); setOpen(false); setRested(false); show.current?.rest(false); setPlaying(!still && !!show.current);
     if (!show.current) setNow((n) => ({ ...n, step: 1 }));
   };
   const again = () => { next.current = null; setT(null); setPlaying(false); setAsking(true); setOpen(false); };
@@ -75,10 +76,13 @@ export default function App() {
     const p = show.current;
     if (next.current === undefined || !p) return;
     measure.current();
-    p.load(next.current);
-    p.play(!!next.current && !still);
-    if (next.current && still) p.go(1);
+    const film = next.current;
     next.current = undefined;
+    const start = () => { p.load(film); p.play(!!film && !still); if (film && still) p.go(1); };
+    if (still) { start(); return; }
+    // the words are on screen before the work begins
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(start); });
+    return () => cancelAnimationFrame(frame);
   }, [t, asking]);
   const toggle = () => { if (!playing && now.ended) show.current?.go(1); show.current?.play(!playing); setPlaying(!playing); };
   useEffect(() => { if (now.ended && playing) { setPlaying(false); show.current?.play(false); } }, [now.ended, playing]);
@@ -92,10 +96,12 @@ export default function App() {
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (asking || (e.target as HTMLElement).closest('input, pre, button, summary')) return;
+      const on = e.target as HTMLElement;
+      if (e.key === 'Escape') setOpen(false);
+      if (asking || on.closest('input, pre')) return;
       if (e.key === 'ArrowRight') go(at + 1);
       if (e.key === 'ArrowLeft') go(at - 1);
-      if (e.key === ' ' && !still) { e.preventDefault(); toggle(); }
+      if (e.key === ' ' && !still && !on.closest('button')) { e.preventDefault(); toggle(); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -103,12 +109,13 @@ export default function App() {
 
   const line = pulse(now.marks.slice(1));
   return (
-    <div className={`app ${state} ${asking ? 'asking' : ''}`}>
+    <div className={`app ${state} ${asking ? 'asking' : ''} ${open ? 'open' : ''}`}>
       <canvas ref={canvas} aria-hidden="true" {...drag} />
       <div ref={board} className="board" aria-hidden="true" />
       <header ref={top}>
         <h1>Inside an AI application</h1>
-        {!asking && <button className="ghost" onClick={again}>New question</button>}
+        {!asking ? <button className="ghost" onClick={again}>New question</button>
+          : !still && state === 'on' && <button className="ghost" onClick={() => { show.current?.rest(!rested); setRested(!rested); }}>{rested ? 'Start motion' : 'Stop motion'}</button>}
       </header>
       <main ref={foot} className="foot">
         {asking ? (
@@ -135,7 +142,7 @@ export default function App() {
               <button className="ghost" onClick={() => go(at - 1)} disabled={at === 0}>Back</button>
               {!still && <button className="ghost play" onClick={toggle}>{playing ? 'Pause' : 'Play'}</button>}
               {at < LAST ? <button className="ghost next" onClick={() => go(at + 1)}>Next</button> : <button className="solid next" onClick={again}>Ask again</button>}
-              <button className="ghost how" aria-expanded={open} onClick={() => setOpen(!open)}>Details</button>
+              <button className="ghost how" aria-expanded={open} onClick={() => { setOpen(!open); setPlaying(false); show.current?.play(false); }}>Details</button>
             </div>
             <div className="time">
               <svg viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true">
@@ -151,10 +158,11 @@ export default function App() {
       </main>
       {open && !asking && t && (
         <aside aria-label="Details of this step">
-          <button className="ghost" onClick={() => setOpen(false)}>Close</button>
-          <h3>{step.tech}</h3>
-          <p>{step.technical(t)}</p>
-          <h3>The real values</h3>
+          <button className="ghost" autoFocus onClick={() => setOpen(false)}>Close</button>
+          <h3>{step.title}</h3>
+          <p className="tech">{step.tech}</p>
+          <dl>{step.full(t).map(([lead, text]) => <div key={lead}><dt>{lead}</dt><dd>{text}</dd></div>)}</dl>
+          <h4>The real values</h4>
           <pre tabIndex={0}>{step.data(t)}</pre>
         </aside>
       )}
