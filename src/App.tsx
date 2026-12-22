@@ -1,155 +1,163 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as Drag } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent as Drag } from 'react';
 import { EXAMPLES, URGENT_REPLY } from './help';
 import { STEPS } from './steps';
+import type { Now, Projector } from './film';
 import type { Trace } from './trace';
-import type { World } from './world';
 
-const HOSPITAL = 'https://adharsha07.github.io/ai-hospital-3d/';
-const END = STEPS.length - 1;
-/** An emergency ends at the checks. */
-const lastOf = (t: Trace | null) => (t?.urgent ? STEPS.findIndex((s) => s.id === 'gateway') : END);
-/** Time to read the plain words, after a look at the picture. */
-const stayMs = (text: string) => Math.max(8000, 3500 + (text.split(/\s+/).length / 200) * 60_000);
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The time line drawn as a heartbeat: one beat for each step. */
+function pulse(marks: number[]) {
+  let d = 'M0 20';
+  for (const m of marks) { const x = m * 1000; d += ` L${x - 13} 20 L${x - 8} 15 L${x - 4} 24 L${x} 3 L${x + 5} 33 L${x + 9} 20`; }
+  return `${d} L1000 20`;
+}
+
 export default function App() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const card = useRef<HTMLElement>(null);
-  const top = useRef<HTMLElement>(null);
-  const world = useRef<World | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), board = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLElement>(null), top = useRef<HTMLElement>(null);
+  const show = useRef<Projector | null>(null);
   const run = useRef<((q: string) => Trace) | null>(null);
-  const [text, setText] = useState(EXAMPLES[0].text);
+  const measure = useRef(() => {});
+  const next = useRef<Trace | null | undefined>(undefined);
+  const [text, setText] = useState(EXAMPLES[3].text);
   const [t, setT] = useState<Trace | null>(null);
-  /** -1 is the page where you choose a question. */
-  const [to, setTo] = useState(-1);
-  const LAST = lastOf(t);
-  const [at, setAt] = useState(0);
+  /** The page where you choose a question comes before the film. */
+  const [asking, setAsking] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState<Now>({ step: 0, share: 0, marks: [], ended: false });
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
   const [state, setState] = useState<'loading' | 'on' | 'flat' | 'failed'>('loading');
 
   useEffect(() => {
-    let live = true;
-    let stop = () => {};
+    let live = true, stop = () => {};
     (async () => {
-      const [{ trace }] = await Promise.all([
-        import('./trace'),
-        document.fonts.load('700 20px "Atkinson Hyperlegible Next Variable"'), document.fonts.load('500 20px "Atkinson Hyperlegible Mono Variable"'),
-      ]);
+      const [{ trace }] = await Promise.all([import('./trace'), document.fonts.load('800 20px "Atkinson Hyperlegible Next Variable"'), document.fonts.load('700 20px "Atkinson Hyperlegible Next Variable"')]);
       if (!live) return;
       run.current = trace;
-      const first = trace(EXAMPLES[0].text);
-      setT(first);
+      setReady(true);
       try {
-        const { createWorld } = await import('./world');
+        const { createProjector } = await import('./film');
         if (!live) return;
-        const w = createWorld(canvas.current!, still, setAt);
-        const measure = () => {
-          const c = card.current!.getBoundingClientRect(), h = top.current!.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
-          // the text is at the side on a wide screen and at the bottom on a narrow one
-          w.size(W, H, c.width < W * 0.6 ? { x: c.right, y: h.bottom, w: W - c.right, h: H - h.bottom } : { x: 0, y: h.bottom, w: W, h: Math.max(150, c.top - h.bottom) });
+        const p = createProjector(canvas.current!, board.current!, still, setNow);
+        const fit = () => {
+          const f = foot.current!.getBoundingClientRect(), y = top.current!.getBoundingClientRect().bottom - 4, W = window.innerWidth, H = window.innerHeight, start = !!foot.current!.querySelector('form');
+          // on a wide start page the heart has the right half for itself
+          p.size(W, H, start && W >= 900 ? { x: W * 0.52, y: H * 0.06, w: W * 0.48, h: H * 0.88 } : { x: 0, y, w: W, h: Math.max(150, f.top - y - 12) }, start);
         };
-        measure();
-        const watch = new ResizeObserver(measure);
-        watch.observe(card.current!);
-        window.addEventListener('resize', measure);
-        stop = () => { watch.disconnect(); window.removeEventListener('resize', measure); w.dispose(); world.current = null; };
-        w.load(first);
-        world.current = w;
+        measure.current = fit;
+        fit();
+        const watch = new ResizeObserver(fit);
+        watch.observe(foot.current!);
+        window.addEventListener('resize', fit);
+        stop = () => { watch.disconnect(); window.removeEventListener('resize', fit); p.dispose(); show.current = null; };
+        p.load(null);
+        show.current = p;
         setState('on');
-      } catch { setState('flat'); }
+      } catch (e) { console.warn(e); setState('flat'); }
     })().catch(() => { if (live) setState('failed'); });
     return () => { live = false; stop(); };
   }, []);
 
-  const go = useCallback((s: number) => { setTo(s); if (world.current) world.current.go(s); else setAt(s); }, []);
+  const LAST = t?.urgent ? STEPS.findIndex((s) => s.id === 'gateway') : STEPS.length - 1;
+  const at = Math.max(0, Math.min(LAST, now.step - 1)), step = STEPS[at];
+  const go = (s: number) => { const to = Math.max(0, Math.min(LAST, s)); if (show.current) show.current.go(to + 1); else setNow((n) => ({ ...n, step: to + 1 })); };
   const ask = (q: string) => {
     if (!run.current || !q.trim()) return;
-    const next = run.current(q.trim());
-    setText(q); setT(next); setAt(0);
-    world.current?.load(next);
-    setPlaying(!still);
-    setTo(0);
+    next.current = run.current(q.trim());
+    setText(q); setT(next.current); setAsking(false); setOpen(false); setPlaying(!still && !!show.current);
+    if (!show.current) setNow((n) => ({ ...n, step: 1 }));
   };
-  const choose = () => { setPlaying(false); setTo(-1); setAt(0); world.current?.go(0); };
-  const jump = (s: number) => go(Math.max(0, Math.min(LAST, s)));
-
-  const step = STEPS[at];
-  const there = to === at;
-  const words = useMemo(() => (t ? step.plain(t) : ''), [t, step]);
-  useEffect(() => { world.current?.play(playing); }, [playing, state]);
-  useEffect(() => {
-    if (!playing || !there) return;
-    if (at === LAST) { const end = window.setTimeout(() => setPlaying(false), 6000); return () => window.clearTimeout(end); }
-    // the eighth picture has the most to show
-    const wait = window.setTimeout(() => go(at + 1), Math.max(stayMs(words), step.id === 'word' && t ? 6500 + t.turns.length * 280 : 0));
-    return () => window.clearTimeout(wait);
-  }, [playing, there, at, words, step, t, go, LAST]);
+  const again = () => { next.current = null; setT(null); setPlaying(false); setAsking(true); setOpen(false); };
+  // the film is made once the words below it have their size
+  useLayoutEffect(() => {
+    const p = show.current;
+    if (next.current === undefined || !p) return;
+    measure.current();
+    p.load(next.current);
+    p.play(!!next.current && !still);
+    if (next.current && still) p.go(1);
+    next.current = undefined;
+  }, [t, asking]);
+  const toggle = () => { if (!playing && now.ended) show.current?.go(1); show.current?.play(!playing); setPlaying(!playing); };
+  useEffect(() => { if (now.ended && playing) { setPlaying(false); show.current?.play(false); } }, [now.ended, playing]);
 
   const hand = useRef<{ x: number; y: number } | null>(null);
   const drag = {
     onPointerDown: (e: Drag) => { hand.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); },
-    onPointerMove: (e: Drag) => { const h = hand.current; if (!h) return; world.current?.drag(e.clientX - h.x, e.clientY - h.y); hand.current = { x: e.clientX, y: e.clientY }; },
+    onPointerMove: (e: Drag) => { const h = hand.current; if (!h) return; show.current?.drag(e.clientX - h.x, e.clientY - h.y); hand.current = { x: e.clientX, y: e.clientY }; },
     onPointerUp: () => { hand.current = null; },
     onPointerCancel: () => { hand.current = null; },
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (to < 0 || (e.target as HTMLElement).closest('input, pre')) return;
-      if (e.key === 'ArrowRight' && to < LAST) jump(to + 1);
-      if (e.key === 'ArrowLeft' && to > 0) jump(to - 1);
+      if (asking || (e.target as HTMLElement).closest('input, pre, button, summary')) return;
+      if (e.key === 'ArrowRight') go(at + 1);
+      if (e.key === 'ArrowLeft') go(at - 1);
+      if (e.key === ' ' && !still) { e.preventDefault(); toggle(); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
 
+  const line = pulse(now.marks.slice(1));
   return (
-    <div className={`app ${state}`}>
+    <div className={`app ${state} ${asking ? 'asking' : ''}`}>
       <canvas ref={canvas} aria-hidden="true" {...drag} />
+      <div ref={board} className="board" aria-hidden="true" />
       <header ref={top}>
         <h1>Inside an AI application</h1>
-        {to >= 0 && t ? <button className="btn" onClick={choose}>New question</button> : <a href={HOSPITAL}>The same idea as a hospital</a>}
+        {!asking && <button className="ghost" onClick={again}>New question</button>}
       </header>
-      <main ref={card} className="card">
-        {to < 0 ? (
+      <main ref={foot} className="foot">
+        {asking ? (
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); }}>
-            <h2>What happens when you ask an AI app something?</h2>
-            <p>This is the help assistant of a made-up clinic. Ask it something and follow your question through all {STEPS.length} steps, with the real values of each.</p>
+            <h2>Ask a clinic’s AI. Then travel with your words.</h2>
             <label htmlFor="q">Your question</label>
             <div className="row">
-              <input id="q" value={text} onChange={(e) => setText(e.target.value)} maxLength={140} autoComplete="off" enterKeyHint="go" />
-              <button className="btn main" disabled={!t}>{t ? 'Follow it' : 'Loading…'}</button>
+              <input id="q" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} autoComplete="off" enterKeyHint="go" />
+              <button className="solid" disabled={!ready}>{ready ? 'Follow it' : 'Loading…'}</button>
             </div>
             <div className="picks" role="group" aria-label="Questions to try">
-              {EXAMPLES.map((x) => <button type="button" key={x.label} disabled={!t} onClick={() => ask(x.text)}>{x.label}</button>)}
+              {EXAMPLES.map((x) => <button type="button" className="ghost" key={x.label} disabled={!ready} onClick={() => ask(x.text)}>{x.label}</button>)}
             </div>
-            <p className="tech">A demo to learn from, not medical advice. Everything stays in your browser.</p>
+            <p className="fine">The clinic is made up. This is a demo to learn from, not medical advice. Everything stays in your browser.</p>
             {state === 'failed' && <p role="alert">Something could not be loaded. Please reload the page.</p>}
           </form>
         ) : t && (
           <>
-            <ol className="dots" aria-label="Steps">
-              {STEPS.map((s, i) => <li key={s.id}><button className={i <= at ? 'got' : ''} aria-current={i === to ? 'step' : undefined} aria-label={`Step ${i + 1}: ${s.title}`} title={s.title} disabled={i > LAST} onClick={() => jump(i)}>{i + 1}</button></li>)}
-            </ol>
-            <div className="words" key={at}>
-              <div role="status">
-                <h2>{step.title}</h2>
-                {t.urgent && at === LAST && <p className="alarm">{URGENT_REPLY}</p>}
-                <p>{words}</p>
-              </div>
-              <p className="tech"><b>{step.tech}.</b> {step.technical(t)}</p>
-              <details>
-                <summary>See the data</summary>
-                <pre tabIndex={0}>{step.data(t)}</pre>
-              </details>
+            <div className="words" key={at} role="status">
+              <h2>{step.title}</h2>
+              <p>{t.urgent && at === LAST && <b className="alarm">{URGENT_REPLY} </b>}{step.plain(t)}</p>
             </div>
             <div className="nav">
-              <button className="btn" onClick={() => jump(to - 1)} disabled={to === 0}>Back</button>
-              {!still && <button className="btn" onClick={() => { if (!playing && at === LAST) jump(0); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>}
-              {to < LAST ? <button className="btn main" onClick={() => jump(to + 1)}>Next step</button> : <button className="btn main" onClick={choose}>Ask something else</button>}
+              <button className="ghost" onClick={() => go(at - 1)} disabled={at === 0}>Back</button>
+              {!still && <button className="ghost play" onClick={toggle}>{playing ? 'Pause' : 'Play'}</button>}
+              {at < LAST ? <button className="ghost next" onClick={() => go(at + 1)}>Next</button> : <button className="solid next" onClick={again}>Ask again</button>}
+              <button className="ghost how" aria-expanded={open} onClick={() => setOpen(!open)}>Details</button>
+            </div>
+            <div className="time">
+              <svg viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true">
+                <path d={line} />
+                <path d={line} className="done" style={{ clipPath: `inset(-4px ${100 - now.share * 100}% -4px 0)` }} />
+              </svg>
+              <i style={{ left: `${now.share * 100}%` }} />
+              <input type="range" min={0} max={1000} step={1} value={Math.round(now.share * 1000)} aria-label="Move through the film" aria-valuetext={`Step ${at + 1} of ${LAST + 1}: ${step.title}`}
+                onChange={(e) => { setPlaying(false); show.current?.play(false); show.current?.scrub(+e.target.value / 1000); }} />
             </div>
           </>
         )}
       </main>
+      {open && !asking && t && (
+        <aside aria-label="Details of this step">
+          <button className="ghost" onClick={() => setOpen(false)}>Close</button>
+          <h3>{step.tech}</h3>
+          <p>{step.technical(t)}</p>
+          <h3>The real values</h3>
+          <pre tabIndex={0}>{step.data(t)}</pre>
+        </aside>
+      )}
     </div>
   );
 }

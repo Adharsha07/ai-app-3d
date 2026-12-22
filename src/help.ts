@@ -40,7 +40,7 @@ export const EXAMPLES = [
   { label: 'Not in the pages', text: 'What is the capital of France?' },
 ];
 
-/** Eight subjects stand in for the hundreds of numbers of a real embedding. Each is one corner of the cube in the picture. */
+/** Eight subjects stand in for the hundreds of numbers of a real embedding. Each is one petal of the shape in the picture. */
 export const SUBJECTS = ['visits', 'tests', 'scans', 'medicine', 'illness', 'vaccines', 'records', 'costs'] as const;
 
 type W = Record<string, Record<string, number>>;
