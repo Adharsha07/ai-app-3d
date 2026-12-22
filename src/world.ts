@@ -51,7 +51,7 @@ export function createWorld(canvas: HTMLCanvasElement, still: boolean, arrived: 
   scene.add(floor);
   // one line from the first step to the last: the way of the question
   const flat = (o: Mesh, x: number, y: number, z: number) => { o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); o.receiveShadow = true; scene.add(o); return o; };
-  const LANE = 100;
+  const LANE = 150;
   flat(new Mesh(new PlaneGeometry(long, 12), new MeshBasicMaterial({ color: '#b9cccb' })), long / 2, 0.6, LANE);
   const done = flat(new Mesh(new PlaneGeometry(1, 12), new MeshBasicMaterial({ color: TONES.you.side })), 0, 1, LANE);
   const packet = solid(30, 22, 30, matt(TONES.you.side, { emissive: '#ff4a22', emissiveIntensity: 0.2 }), 7);

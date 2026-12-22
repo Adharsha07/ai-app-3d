@@ -339,7 +339,7 @@ function nextWord(t: Trace): Station {
   const cols = [0, 1, 2, 3].map((i) => {
     const x = (i - 1.5) * 112;
     const bar = solid(64, 1, 44, matt(i ? '#b9a9e6' : TONES.model.side), 0.1);
-    const name = paper(100, 34), label = new Mesh(new PlaneGeometry(100, 34), new MeshBasicMaterial({ map: name.map, toneMapped: false }));
+    const name = paper(100, 34), label = new Mesh(new PlaneGeometry(100, 34), new MeshBasicMaterial({ map: name.map, toneMapped: false, transparent: true }));
     const pct = paper(80, 28), share = new Mesh(new PlaneGeometry(80, 28), new MeshBasicMaterial({ map: pct.map, toneMapped: false, transparent: true }));
     group.add(bar, at(label, x, 22, 46), share);
     return { x, bar, name, pct, share, h: 0 };
