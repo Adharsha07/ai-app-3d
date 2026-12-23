@@ -32,3 +32,7 @@ The browser checks have three parts (`walk`, `ends`, `moves`); add one as the la
 - `src/film.ts` draws the scenes and moves between them.
 
 "Stop motion" and the system setting for reduced motion both turn the movement off.
+
+## Put it online
+
+Every push to `main` is tested, built and put on GitHub Pages by `.github/workflows/deploy.yml`. This needs one setting: Settings, Pages, Source: "GitHub Actions".
