@@ -39,7 +39,8 @@ export interface Film { words: string[]; scenes: Scene[]; ribbon: Ribbon | null 
 const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], WHITE = rgb('#ffffff'), RED = '#d23222';
 const INK = { you: '#ff8066', page: '#74ecd6', rule: '#c9d3ea' };
 const flat = (w: number, h: number, more: Partial<Cam> = {}): Cam => ({ look: [0, 0, 0], yaw: 0, pitch: 0, w, h, fov: 32, deep: 0, mist: 0, haze: 30, veil: 0, wall: -0.62, dark: 0, ...more });
-const read = (text: string) => Math.max(6, 2.6 + text.split(/\s+/).length / 3.2);
+/** Seconds to look at the picture and read its words, at about four words a second. */
+const read = (text: string) => Math.max(4.5, 1.6 + text.split(/\s+/).length / 4.2);
 const add = (v: V3, w: V3, k = 1): V3 => [v[0] * k + w[0], v[1] * k + w[1], v[2] * k + w[2]];
 
 /** Every scene of the film for one question, or only the first one. `shape` is the width of the picture divided by its height. */
@@ -79,7 +80,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const after = t.urgent ? letters(alarm, n, reads(alarm.w)) : letters(swap.sheet, n, reads(swap.sheet.w), swap.keep);
   const checks = t.urgent ? ['✓ Signed in', '✓ Not too often', `Stop: “${t.urgent}”`] : ['✓ Signed in', '✓ Not too often', '✓ Not urgent', t.hidden.length ? `✓ ${t.hidden.length} hidden` : '✓ Nothing private'];
   scenes.push({
-    hold: read(said('gateway')) + 1, ground: t.urgent ? '#a80f1c' : '#0c3a40', beat: t.urgent ? 0.03 : 0,
+    hold: read(said('gateway')) + 0.7, ground: t.urgent ? '#a80f1c' : '#0c3a40', beat: t.urgent ? 0.03 : 0,
     frames: [{ from: 0, to: 0.12, pose: before.pose, swirl: 0 }, { from: 0.55, to: 1, pose: after.pose, swirl: 0.12, window: 0.14 }],
     cam: (p) => flat(g.w, g.h, { look: [0, wide ? -0.75 : -1.3, 0], yaw: mix(0.24, -0.1, p), dark: 1 }),
     beam: { h: asked.h + 1.4, at: (p) => mix(-0.55, 0.62, (p - 0.1) / 0.47) * g.w },
@@ -97,7 +98,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const cut = arrange(cells, shape, 2.15, 0.7), c = box(cut), numbers = { ...cut, pieces: cut.pieces.map((q, i) => ({ ...q, text: ids[i] })) };
   const small = t.tokens.map((x) => say(x.text.trim() || '·'));
   scenes.push({
-    hold: read(said('tokens')) + 1.5, ground: '#f4b93a', labels: [],
+    hold: read(said('tokens')) + 1, ground: '#f4b93a', labels: [],
     frames: [{ from: 0, to: 0.24, pose: letters(cut, n).pose, swirl: 0.1 }, { from: 0.55, to: 1, pose: letters(numbers, n, (x, y) => x * 0.6 + (0.5 - y / cut.h) * 0.4).pose, swirl: 0.25, window: 0.4 }],
     cam: (p) => flat(c.w, c.h, { yaw: mix(0.3, -0.12, p), pitch: 0.08, dark: 0.9 }),
     word: (i, p) => { const k = i - small[0], q = cut.pieces[k]; return q && k < small.length ? { at: [q.x, q.y + 0.86, 0], right: X, up: Y, size: 0.66, tint: q.tint, alpha: smooth(0.3, 0.5, p) } : null; },
@@ -144,7 +145,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const under = (v: V3, text: string): Label => ({ text, at: [v[0], v[1] - (wide ? 1.3 : 1.12), v[2]], show: (p) => smooth(0.6, 0.72, p), kind: 'big' });
   const sw = chosen.length && wide ? row * 2.5 - 0.1 : wide ? 8.5 : 5.1, sh = chosen.length && !wide && row > 2 ? 5.9 : wide ? 3.3 : 3.9;
   scenes.push({
-    hold: read(said('search')) + 2.5, ground: '#062c36',
+    hold: read(said('search')) + 1.6, ground: '#062c36',
     frames: [{ from: 0, to: 0.32, pose: sky, swirl: 0.4, window: 0.5 }, { from: 0.66, to: 1, pose: found, swirl: 0.15, window: 0.5 }],
     cam: (p) => { const e = smooth(0.3, 0.62, p); return flat(mix(wide ? 9 : 6, sw, e), mix(5.4, sh, e), { look: [0, mix(0, -0.12, e), 0], yaw: mix(-0.5, 0.05, smooth(0, 0.62, p)), pitch: mix(0.35, 0, e), deep: (wide ? 1.3 : 0.5) * e, mist: 2, haze: 12, veil: mix(0.35, 0.72, e) }); },
     labels: [under(yours, 'Your question'), ...(chosen.length ? chosen.map((h, k) => under(seat(k + 1), `${h.page.title}${wide ? ' ' : '\n'}${h.score.toFixed(2)}`)) : [{ text: 'No page is close enough', at: [0, 1.5, 0] as V3, show: (p: number) => smooth(0.4, 0.6, p), kind: 'big' as const }])],
@@ -186,7 +187,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
     else { const q = rows[(i - edge) % rows.length] ?? thread[0], k = Math.floor((i - edge) / rows.length), v = coil(q.s - q.w / 2 + 0.05, R); put(stitches, i, [v[0], v[1] - WIDTH * 0.84 + ((k % 11) / 10) * WIDTH * 1.68, v[2]], blend(paper[q.kind], rgb('#0b4c52'), 0.42), 0.055, q.s / len); }
   }
   scenes.push({
-    hold: Math.max(read(said('prompt')), 9 + turns), ground: '#0b4c52', labels: [],
+    hold: Math.max(read(said('prompt')), 6.5 + turns * 0.7), ground: '#0b4c52', labels: [],
     frames: [{ from: 0, to: 1, pose: stitches, swirl: 0.3, window: 0.35, spin: wind }],
     cam: () => flat(R * 2.04, tall + 1.3, { pitch: 0.06, deep: R * 0.88, mist: -R * 0.2, haze: R * 0.9, veil: 0.5 }),
     word: (i, p) => {
@@ -214,7 +215,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
     }
   }
   scenes.push({
-    hold: read(said('model')) + 1.5, ground: '#2a1260', labels: [],
+    hold: read(said('model')) + 1, ground: '#2a1260', labels: [],
     frames: [{ from: 0, to: 1, pose: layers, swirl: 0.6, window: 0.5 }],
     cam: (p) => flat(12.5, 12.5, { fov: 74, look: [0, 0, mix(Math.max(14, stop + 12), stop, smooth(0, 0.7, p)) - 8.3], mist: 6, haze: 60, veil: 0.82 }),
     word: (i, p) => {
@@ -259,7 +260,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   buds.forEach((b) => { bud.set(b.word, { b, j: -1, odds: false }); bud.set(b.odds, { b, j: -1, odds: true }); b.alts.forEach((o, j) => { bud.set(o.word, { b, j, odds: false }); bud.set(o.odds, { b, j, odds: true }); }); });
   const dark = rgb('#22085e'), pale = rgb('#5b3bb8');
   scenes.push({
-    hold: Math.max(read(said('word')), 5 + T * 0.42), ground: '#cfc0ff', labels: [],
+    hold: Math.max(read(said('word')), 3.8 + T * 0.31), ground: '#cfc0ff', labels: [],
     frames: [{ from: -0.06, to: -0.05, pose: seeds, swirl: 0.2 }, { from: growth, to: 1, pose: bush, swirl: 0, window: 0.04 }],
     cam: (p) => {
       const f = clamp((p / growth) * T - 0.4, 0, T - 1), k = Math.floor(f), b = buds[k], d = buds[Math.min(T - 1, k + 1)], x = mix(b.x, d.x, smooth(0.15, 0.85, f - k)), out = smooth(growth + 0.03, 0.96, p);
@@ -291,7 +292,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   }
   const least = Math.min(...t.claims.map((q) => q.share)), pine = rgb('#0c3d2b');
   scenes.push({
-    hold: read(said('check')) + 1, ground: '#cdeed6',
+    hold: read(said('check')) + 0.6, ground: '#cdeed6',
     frames: [{ from: 0, to: 0.05, pose: unseen(threads), swirl: 0 }, { from: 0.6, to: 1, pose: threads, swirl: 0, window: 0.3 }],
     cam: (p) => flat(Math.max(up.w, down.w) * 1.03 + 1.6, high + FOOT, { look: [0, wide ? 0 : -0.5, 0], yaw: mix(-0.32, 0.12, smooth(0, 0.8, p)), pitch: mix(0.15, 0.02, p), wall: -2.6, dark: wide ? 0.6 : 0.25 }),
     word: (i) => {
@@ -310,7 +311,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const final = letters(end, n - sign, (x, y) => (0.5 - y / end.h) * 0.8 + x * 0.2).pose, seal = pose(sign), title = source ? `Source: ${source.page.title}` : 'No page helped';
   if (source) { const f = flower(source.vector, sign); f.points.forEach((m, i) => put(seal, i, add(m.at, [signX, signY, 0], 0.72), ink(m, '#0f6d6d', INK.page, '#ffffff'), f.apart * 1.05, 0.7 + 0.3 * roll())); }
   scenes.push({
-    hold: read(said('answer')) + 1, ground: RED, beat: 0.012,
+    hold: read(said('answer')) + 0.6, ground: RED, beat: 0.012,
     frames: [{ from: 0, to: 1, pose: sign ? join(final, seal) : final, swirl: 0.35, window: 0.4 }],
     cam: (p) => flat(z.w, z.h, { look: [0, source ? -0.85 : -0.4, 0], yaw: mix(0.36, -0.1, smooth(0, 1, p)), pitch: mix(0.12, 0, p), dark: 1 }),
     labels: [{ text: title, at: source ? [signX + Math.max(0.5, ...source.vector.map((v, i) => Math.cos(spoke(i)) * petal(v) * 0.72)) + 0.3, signY, 0] : [0, -end.h / 2 - 0.55, 0], show: (p) => smooth(0.1, 0.25, p), kind: 'big', side: source ? 1 : 0 }],

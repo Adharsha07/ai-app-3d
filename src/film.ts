@@ -22,7 +22,7 @@ export interface Projector {
 export interface Now { step: number; share: number; marks: number[]; ended: boolean }
 
 /** Seconds from one scene to the next. */
-const PASS = 2.3;
+const PASS = 1.7;
 const ease = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 /** How far along the way a word or a piece of ribbon is, when they leave one after the other. */
 const queue = (pass: number, turn: number) => ease(clamp(pass * 1.4 - turn * 0.4));
@@ -347,10 +347,11 @@ export function createProjector(canvas: HTMLCanvasElement, board: HTMLElement, s
   }
 
   function tick(ms: number) {
-    const dt = Math.min(0.05, (ms - last) / 1000 || 0);
+    // a slow device skips pictures, not time
+    const dt = Math.min(0.1, (ms - last) / 1000 || 0);
     last = ms;
     if (seek) {
-      seek.t = Math.min(1, seek.t + dt / 0.55);
+      seek.t = Math.min(1, seek.t + dt / 0.4);
       s = mix(seek.from, seek.to, smooth(0, 1, seek.t));
       if (seek.t === 1) seek = null;
     } else s = Math.min(playing ? total : Math.max(until, s), s + dt);
