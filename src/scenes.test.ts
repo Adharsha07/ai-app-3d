@@ -35,10 +35,14 @@ describe('the film', () => {
     for (const s of STEPS.slice(1)) expect(JSON.stringify([s.plain(t), s.full(t), s.data(t)]), s.id).not.toMatch(/4471|2093/);
   });
 
-  it.each(EXAMPLES.map((e) => [e.label, e.text]))('“%s” leaves time to read every step, and does not drag', (_label, text) => {
-    const t = trace(text), scenes = film(t, 1500, 2).scenes.slice(1);
-    scenes.forEach((s, i) => { const words = STEPS[i].plain(t).split(/\s+/).length; expect(s.hold, STEPS[i].id).toBeGreaterThan(words / 4.2); expect(s.hold, STEPS[i].id).toBeLessThan(15); });
-    expect(scenes.reduce((sum, s) => sum + s.hold, 0)).toBeLessThan(100);
+  it.each(EXAMPLES.map((e) => [e.label, e.text]))('“%s” stays 3 to 6 seconds on every step, with time to read it', (_label, text) => {
+    const t = trace(text);
+    film(t, 1500, 2).scenes.slice(1).forEach((s, i) => {
+      expect(s.hold, STEPS[i].id).toBeGreaterThanOrEqual(3);
+      expect(s.hold, STEPS[i].id).toBeLessThanOrEqual(6);
+      // the words are on the screen while the picture changes too
+      expect(STEPS[i].plain(t).split(/\s+/).length / (s.hold + 1.6), STEPS[i].id).toBeLessThan(5);
+    });
   });
 
   it('starts with the heart alone', () => expect(film(null, 1500, 1).scenes.length).toBe(1));

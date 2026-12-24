@@ -39,8 +39,8 @@ export interface Film { words: string[]; scenes: Scene[]; ribbon: Ribbon | null 
 const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], WHITE = rgb('#ffffff'), RED = '#d23222';
 const INK = { you: '#ff8066', page: '#74ecd6', rule: '#c9d3ea' };
 const flat = (w: number, h: number, more: Partial<Cam> = {}): Cam => ({ look: [0, 0, 0], yaw: 0, pitch: 0, w, h, fov: 32, deep: 0, mist: 0, haze: 30, veil: 0, wall: -0.62, dark: 0, ...more });
-/** Seconds to look at the picture and read its words, at about four words a second. */
-const read = (text: string) => Math.max(4.5, 1.6 + text.split(/\s+/).length / 4.2);
+/** How long a scene stays, in seconds: long enough to read its words, always between 3 and 6. */
+const read = (text: string, more = 0) => clamp(text.split(/\s+/).length / 6 + more, 3, 6);
 const add = (v: V3, w: V3, k = 1): V3 => [v[0] * k + w[0], v[1] * k + w[1], v[2] * k + w[2]];
 
 /** Every scene of the film for one question, or only the first one. `shape` is the width of the picture divided by its height. */
@@ -80,7 +80,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const after = t.urgent ? letters(alarm, n, reads(alarm.w)) : letters(swap.sheet, n, reads(swap.sheet.w), swap.keep);
   const checks = t.urgent ? ['✓ Signed in', '✓ Not too often', `Stop: “${t.urgent}”`] : ['✓ Signed in', '✓ Not too often', '✓ Not urgent', t.hidden.length ? `✓ ${t.hidden.length} hidden` : '✓ Nothing private'];
   scenes.push({
-    hold: read(said('gateway')) + 0.7, ground: t.urgent ? '#a80f1c' : '#0c3a40', beat: t.urgent ? 0.03 : 0,
+    hold: read(said('gateway'), 0.3), ground: t.urgent ? '#a80f1c' : '#0c3a40', beat: t.urgent ? 0.03 : 0,
     frames: [{ from: 0, to: 0.12, pose: before.pose, swirl: 0 }, { from: 0.55, to: 1, pose: after.pose, swirl: 0.12, window: 0.14 }],
     cam: (p) => flat(g.w, g.h, { look: [0, wide ? -0.75 : -1.3, 0], yaw: mix(0.24, -0.1, p), dark: 1 }),
     beam: { h: asked.h + 1.4, at: (p) => mix(-0.55, 0.62, (p - 0.1) / 0.47) * g.w },
@@ -98,7 +98,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const cut = arrange(cells, shape, 2.15, 0.7), c = box(cut), numbers = { ...cut, pieces: cut.pieces.map((q, i) => ({ ...q, text: ids[i] })) };
   const small = t.tokens.map((x) => say(x.text.trim() || '·'));
   scenes.push({
-    hold: read(said('tokens')) + 1, ground: '#f4b93a', labels: [],
+    hold: read(said('tokens'), 0.6), ground: '#f4b93a', labels: [],
     frames: [{ from: 0, to: 0.24, pose: letters(cut, n).pose, swirl: 0.1 }, { from: 0.55, to: 1, pose: letters(numbers, n, (x, y) => x * 0.6 + (0.5 - y / cut.h) * 0.4).pose, swirl: 0.25, window: 0.4 }],
     cam: (p) => flat(c.w, c.h, { yaw: mix(0.3, -0.12, p), pitch: 0.08, dark: 0.9 }),
     word: (i, p) => { const k = i - small[0], q = cut.pieces[k]; return q && k < small.length ? { at: [q.x, q.y + 0.86, 0], right: X, up: Y, size: 0.66, tint: q.tint, alpha: smooth(0.3, 0.5, p) } : null; },
@@ -145,7 +145,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const under = (v: V3, text: string): Label => ({ text, at: [v[0], v[1] - (wide ? 1.3 : 1.12), v[2]], show: (p) => smooth(0.6, 0.72, p), kind: 'big' });
   const sw = chosen.length && wide ? row * 2.5 - 0.1 : wide ? 8.5 : 5.1, sh = chosen.length && !wide && row > 2 ? 5.9 : wide ? 3.3 : 3.9;
   scenes.push({
-    hold: read(said('search')) + 1.6, ground: '#062c36',
+    hold: read(said('search'), 1.2), ground: '#062c36',
     frames: [{ from: 0, to: 0.32, pose: sky, swirl: 0.4, window: 0.5 }, { from: 0.66, to: 1, pose: found, swirl: 0.15, window: 0.5 }],
     cam: (p) => { const e = smooth(0.3, 0.62, p); return flat(mix(wide ? 9 : 6, sw, e), mix(5.4, sh, e), { look: [0, mix(0, -0.12, e), 0], yaw: mix(-0.5, 0.05, smooth(0, 0.62, p)), pitch: mix(0.35, 0, e), deep: (wide ? 1.3 : 0.5) * e, mist: 2, haze: 12, veil: mix(0.35, 0.72, e) }); },
     labels: [under(yours, 'Your question'), ...(chosen.length ? chosen.map((h, k) => under(seat(k + 1), `${h.page.title}${wide ? ' ' : '\n'}${h.score.toFixed(2)}`)) : [{ text: 'No page is close enough', at: [0, 1.5, 0] as V3, show: (p: number) => smooth(0.4, 0.6, p), kind: 'big' as const }])],
@@ -164,7 +164,9 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const partAt = (s: number) => parts.find((q) => s < q.end) ?? parts[parts.length - 1];
   const PITCH = 2.05, R = clamp(Math.sqrt((shape * len * PITCH) / (2 * Math.PI * 1.35)), 5.5, 22), turns = len / (2 * Math.PI * R), tall = turns * PITCH, WIDTH = 0.84;
   const coil = (s: number, r = R): V3 => { const e = s / R; return [Math.sin(e) * r, tall / 2 - (s / len) * tall, Math.cos(e) * r]; };
-  const wind = (p: number) => mix(-0.5, -turns * Math.PI * 2 + 0.9, smooth(0.12, 0.96, p)), first = thread[0].word;
+  // it turns until the question is in front. The whole turns it can do without are left out: every row is in the picture anyway
+  const ROUND = Math.PI * 2, far = turns * ROUND - 1.4, wound = far - Math.max(0, Math.floor(far / ROUND - 0.6)) * ROUND;
+  const wind = (p: number) => -0.5 - wound * smooth(0.1, 0.94, p), first = thread[0].word;
 
   // 7. the same ribbon from the inside, turned so that the words the model looks at stand upright at the bottom
   const looks = t.turns.map((x) => x.from && thread.find((q) => q.part === x.from!.part && q.at === x.from!.at)).filter((q) => q).slice(0, 6) as typeof thread;
@@ -187,7 +189,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
     else { const q = rows[(i - edge) % rows.length] ?? thread[0], k = Math.floor((i - edge) / rows.length), v = coil(q.s - q.w / 2 + 0.05, R); put(stitches, i, [v[0], v[1] - WIDTH * 0.84 + ((k % 11) / 10) * WIDTH * 1.68, v[2]], blend(paper[q.kind], rgb('#0b4c52'), 0.42), 0.055, q.s / len); }
   }
   scenes.push({
-    hold: Math.max(read(said('prompt')), 6.5 + turns * 0.7), ground: '#0b4c52', labels: [],
+    hold: 6, ground: '#0b4c52', labels: [],
     frames: [{ from: 0, to: 1, pose: stitches, swirl: 0.3, window: 0.35, spin: wind }],
     cam: () => flat(R * 2.04, tall + 1.3, { pitch: 0.06, deep: R * 0.88, mist: -R * 0.2, haze: R * 0.9, veil: 0.5 }),
     word: (i, p) => {
@@ -215,9 +217,9 @@ export function film(t: Trace | null, n: number, shape: number): Film {
     }
   }
   scenes.push({
-    hold: read(said('model')) + 1, ground: '#2a1260', labels: [],
+    hold: read(said('model'), 0.8), ground: '#2a1260', labels: [],
     frames: [{ from: 0, to: 1, pose: layers, swirl: 0.6, window: 0.5 }],
-    cam: (p) => flat(12.5, 12.5, { fov: 74, look: [0, 0, mix(Math.max(14, stop + 12), stop, smooth(0, 0.7, p)) - 8.3], mist: 6, haze: 60, veil: 0.82 }),
+    cam: (p) => flat(12.5, 12.5, { fov: 74, look: [0, 0, mix(Math.max(stop + 12, Math.min(14, stop + 26)), stop, smooth(0, 0.75, p)) - 8.3], mist: 6, haze: 60, veil: 0.82 }),
     word: (i, p) => {
       const q = thread[i - first];
       if (!q) return null;
@@ -227,7 +229,10 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   });
 
   // 8. the answer grows like a branch; every word it could have been is a leaf
-  const T = t.turns.length, pct = (v: number) => (v < 0.01 ? '<1%' : `${Math.round(v * 100)}%`), LIFT = [2.15, -2.05, 3.5], growth = 0.8, when = (i: number) => ((i + 0.6) / T) * growth;
+  const T = t.turns.length, pct = (v: number) => (v < 0.01 ? '<1%' : `${Math.round(v * 100)}%`), LIFT = [2.15, -2.05, 3.5], growth = 0.76;
+  // the first words come one by one, then the branch grows faster and faster. How far it is at a time, and the other way round
+  const slow = Math.min(1, 9 / T), grown = (q: number) => slow * q + (1 - slow) * q * q, since = (y: number) => (slow > 0.999 ? y : (Math.sqrt(slow * slow + 4 * (1 - slow) * y) - slow) / (2 * (1 - slow)));
+  const when = (i: number) => since(clamp((i + 0.6) / T)) * growth;
   let x0 = 0;
   const buds = t.turns.map((turn, i) => {
     const w = widthOf(turn.token.text.trim());
@@ -251,7 +256,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
         at = add(m.at, [q[0], q[1], q[2] + 0.1]); tint = blend(rgb('#6f45d6'), rgb(j ? '#b79bff' : '#a27ff5'), m.far * 0.8 + m.side * 0.2).map((v) => Math.min(255, v * vein)) as Rgb; size = 0.075;
       }
     }
-    put(bush, i, at, tint, size, late * 0.96); put(seeds, i, hidden, tint, 0, late);
+    put(bush, i, at, tint, size, since(late) * 0.96); put(seeds, i, hidden, tint, 0, late);
   }
   // it ends in a flower: the last token means "I am done"
   const done = flower(SUBJECTS.map(() => 0.55), blossom);
@@ -260,16 +265,16 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   buds.forEach((b) => { bud.set(b.word, { b, j: -1, odds: false }); bud.set(b.odds, { b, j: -1, odds: true }); b.alts.forEach((o, j) => { bud.set(o.word, { b, j, odds: false }); bud.set(o.odds, { b, j, odds: true }); }); });
   const dark = rgb('#22085e'), pale = rgb('#5b3bb8');
   scenes.push({
-    hold: Math.max(read(said('word')), 3.8 + T * 0.31), ground: '#cfc0ff', labels: [],
+    hold: 6, ground: '#cfc0ff', labels: [],
     frames: [{ from: -0.06, to: -0.05, pose: seeds, swirl: 0.2 }, { from: growth, to: 1, pose: bush, swirl: 0, window: 0.04 }],
     cam: (p) => {
-      const f = clamp((p / growth) * T - 0.4, 0, T - 1), k = Math.floor(f), b = buds[k], d = buds[Math.min(T - 1, k + 1)], x = mix(b.x, d.x, smooth(0.15, 0.85, f - k)), out = smooth(growth + 0.03, 0.96, p);
-      return flat(mix(wide ? 17 : 10, wide ? 24 : 15, out), mix(8.4, 9.5, out), { look: [mix(x - (wide ? 2.5 : 1.2), Math.max(x0 / 2, x0 - (wide ? 9 : 4.5)), out), mix(1.1 * Math.sin(x / 6) + 0.5, tip[1] + 0.6, out), 0], yaw: mix(-0.1, 0.8, out), pitch: mix(0.05, 0.2, out), mist: 8, haze: 60, veil: 0.7, wall: -4.2, dark: 0.8 });
+      const q = clamp(p / growth), f = clamp(grown(q) * T - 0.4, 0, T - 1), k = Math.floor(f), b = buds[k], d = buds[Math.min(T - 1, k + 1)], x = mix(b.x, d.x, mix(smooth(0.15, 0.85, f - k), f - k, smooth(0.1, 0.4, q))), out = smooth(growth - 0.02, 0.97, p), away = (1 - slow) * smooth(0.25, 0.7, q) * (1 - out);
+      return flat(mix(wide ? 17 : 10, wide ? 24 : 15, out) + away * (wide ? 19 : 12), mix(8.4, 9.5, out), { look: [mix(x - (wide ? 2.5 : 1.2), Math.max(x0 / 2, x0 - (wide ? 9 : 4.5)), out), mix(1.1 * Math.sin(x / 6) + 0.5, tip[1] + 0.6, out), 0], yaw: mix(-0.1, 0.8, out), pitch: mix(0.05, 0.2, out), mist: 8, haze: 60, veil: 0.7, wall: -4.2, dark: 0.8 });
     },
     word: (i, p) => {
       const q = bud.get(i);
       if (!q) return null;
-      const { b, j, odds } = q, come = smooth(when(b.i) - 0.35 / T, when(b.i), p), gone = 1 - smooth(when(b.i + 1) - 0.4 / T, when(b.i + 1), p), lone = j < 0 ? 1 : b.i === T - 1 ? 1 - smooth(growth, growth + 0.06, p) : gone, y = b.y + (j < 0 ? 0 : LIFT[j]), alt = j < 0 ? null : b.alts[j];
+      const { b, j, odds } = q, on = when(b.i), after = when(b.i + 1), come = smooth(on - 0.45 * (on - when(b.i - 1)), on, p), gone = 1 - smooth(after - 0.5 * (after - on), after, p), lone = j < 0 ? 1 : b.i === T - 1 ? 1 - smooth(growth, growth + 0.06, p) : gone, y = b.y + (j < 0 ? 0 : LIFT[j]), alt = j < 0 ? null : b.alts[j];
       if (odds) return { at: alt ? [b.x + alt.w * 0.42 + 0.95, y, b.z] : [b.x, y + 0.92, b.z], right: X, up: Y, size: 0.62, tint: pale, alpha: come * (j < 0 ? mix(0.5, 1, gone) : lone) };
       return { at: [b.x, y, b.z], right: X, up: Y, size: (j < 0 ? 1.05 : 0.85) * (1 + 0.4 * Math.sin(Math.PI * come)), tint: j < 0 ? dark : pale, alpha: come * lone };
     },
@@ -292,7 +297,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   }
   const least = Math.min(...t.claims.map((q) => q.share)), pine = rgb('#0c3d2b');
   scenes.push({
-    hold: read(said('check')) + 0.6, ground: '#cdeed6',
+    hold: read(said('check')), ground: '#cdeed6',
     frames: [{ from: 0, to: 0.05, pose: unseen(threads), swirl: 0 }, { from: 0.6, to: 1, pose: threads, swirl: 0, window: 0.3 }],
     cam: (p) => flat(Math.max(up.w, down.w) * 1.03 + 1.6, high + FOOT, { look: [0, wide ? 0 : -0.5, 0], yaw: mix(-0.32, 0.12, smooth(0, 0.8, p)), pitch: mix(0.15, 0.02, p), wall: -2.6, dark: wide ? 0.6 : 0.25 }),
     word: (i) => {
@@ -311,7 +316,7 @@ export function film(t: Trace | null, n: number, shape: number): Film {
   const final = letters(end, n - sign, (x, y) => (0.5 - y / end.h) * 0.8 + x * 0.2).pose, seal = pose(sign), title = source ? `Source: ${source.page.title}` : 'No page helped';
   if (source) { const f = flower(source.vector, sign); f.points.forEach((m, i) => put(seal, i, add(m.at, [signX, signY, 0], 0.72), ink(m, '#0f6d6d', INK.page, '#ffffff'), f.apart * 1.05, 0.7 + 0.3 * roll())); }
   scenes.push({
-    hold: read(said('answer')) + 0.6, ground: RED, beat: 0.012,
+    hold: read(said('answer'), 0.6), ground: RED, beat: 0.012,
     frames: [{ from: 0, to: 1, pose: sign ? join(final, seal) : final, swirl: 0.35, window: 0.4 }],
     cam: (p) => flat(z.w, z.h, { look: [0, source ? -0.85 : -0.4, 0], yaw: mix(0.36, -0.1, smooth(0, 1, p)), pitch: mix(0.12, 0, p), dark: 1 }),
     labels: [{ text: title, at: source ? [signX + Math.max(0.5, ...source.vector.map((v, i) => Math.cos(spoke(i)) * petal(v) * 0.72)) + 0.3, signY, 0] : [0, -end.h / 2 - 0.55, 0], show: (p) => smooth(0.1, 0.25, p), kind: 'big', side: source ? 1 : 0 }],

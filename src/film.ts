@@ -22,7 +22,7 @@ export interface Projector {
 export interface Now { step: number; share: number; marks: number[]; ended: boolean }
 
 /** Seconds from one scene to the next. */
-const PASS = 1.7;
+const PASS = 1.6;
 const ease = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 /** How far along the way a word or a piece of ribbon is, when they leave one after the other. */
 const queue = (pass: number, turn: number) => ease(clamp(pass * 1.4 - turn * 0.4));
