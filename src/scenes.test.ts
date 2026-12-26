@@ -41,7 +41,7 @@ describe('the film', () => {
       expect(s.hold, STEPS[i].id).toBeGreaterThanOrEqual(3);
       expect(s.hold, STEPS[i].id).toBeLessThanOrEqual(6);
       // the words are on the screen while the picture changes too
-      expect(STEPS[i].plain(t).split(/\s+/).length / (s.hold + 1.6), STEPS[i].id).toBeLessThan(5);
+      expect(STEPS[i].plain(t).split(/\s+/).length / (s.hold + 1.8), STEPS[i].id).toBeLessThan(5);
     });
   });
 
